@@ -355,7 +355,6 @@ export class TestplanCreateEditSlideoutComponent implements OnDestroy {
       this.isSaving() ||
       this.hasPendingUploads() ||
       !this.templateDetailsValid() ||
-      !this.dynamicFormFieldsValid() ||
       (this.isEditMode() && !this.formDirty() && !this.fileChanged() && !this.dynamicFormDirty()),
   );
 
@@ -450,9 +449,6 @@ export class TestplanCreateEditSlideoutComponent implements OnDestroy {
   });
   /** Key of the dynamic form view whose tab is active. */
   protected readonly activeDynamicViewKey = signal<string>('');
-  /** Whether the user has attempted to save, used to reveal dynamic field validation errors. */
-  protected readonly showDynamicFormValidation = signal(false);
-
   /** All product family table records for search filtering. */
   private allProductFamilyRecords: TableRecord[] = [];
   /** All resolved dynamic form views, including elements hidden by default or by rules. */
@@ -525,7 +521,6 @@ export class TestplanCreateEditSlideoutComponent implements OnDestroy {
   private panelSession = 0;
   private dynamicFormLoadId = 0;
   private readonly dynamicFormDirty = signal(false);
-  private readonly dynamicFormFieldsValid = signal(true);
   private dynamicFormInitialValues: Record<string, string> = {};
   /** Context key of the last dynamic-form load, reset on each panel open to force a refresh. */
   private lastLoadedDynamicKey: string | null = null;
@@ -1011,15 +1006,7 @@ export class TestplanCreateEditSlideoutComponent implements OnDestroy {
     return field.type === 'BOOLEAN' || field.type === 'BOOL';
   }
 
-  protected isDynamicFieldMissingRequiredValue(field: IResolvedDynamicField): boolean {
-    return (
-      this.showDynamicFormValidation() &&
-      field.mandatory &&
-      this.getDynamicFieldValue(field).trim().length === 0
-    );
-  }
-
-  /** Updates a dynamic field value and refreshes dirty/validity state. */
+  /** Updates a dynamic field value and refreshes dirty state. */
   protected onDynamicFieldValueChange(field: IResolvedDynamicField, event: Event): void {
     const value = String((event.target as { value?: string }).value ?? '');
     this.setDynamicFieldValue(field, value);
@@ -1096,6 +1083,11 @@ export class TestplanCreateEditSlideoutComponent implements OnDestroy {
   /** Type cannot be changed during edit because update-workitem-templates does not support it yet. */
   protected isTypeLockedInEditMode(): boolean {
     return this.isEditMode();
+  }
+
+  /** The update API does not support clearing an existing workflow. */
+  protected canClearWorkflow(): boolean {
+    return !this.isEditMode() || !this.templateToEdit?.workflowId;
   }
 
   /** Workspaces the user can create templates in, plus the edited template's own workspace. */
@@ -2775,24 +2767,6 @@ export class TestplanCreateEditSlideoutComponent implements OnDestroy {
       return;
     }
 
-    if (!this.areDynamicFormFieldsValid()) {
-      this.showDynamicFormValidation.set(true);
-      const firstInvalidView = this.dynamicFormViews().find((view) =>
-        view.groups.some((group) =>
-          group.fields.some(
-            (field) => field.mandatory && this.getDynamicFieldValue(field).trim().length === 0,
-          ),
-        ),
-      );
-      if (firstInvalidView) {
-        this.activeDynamicViewKey.set(firstInvalidView.key);
-        this.currentStep.set(CreateEditFormStep.DynamicForm);
-        this.syncActiveTab(CreateEditFormStep.DynamicForm);
-        this.scheduleDynamicSelectSync();
-      }
-      return;
-    }
-
     this.isSaving.set(true);
     const session = this.panelSession;
 
@@ -2890,7 +2864,6 @@ export class TestplanCreateEditSlideoutComponent implements OnDestroy {
     this.ensureActiveDynamicViewVisible();
 
     this.dynamicFormDirty.set(false);
-    this.dynamicFormFieldsValid.set(this.areDynamicFormFieldsValid());
 
     // If the user is already viewing a dynamic form tab, refresh select values to reflect defaults.
     if (this.currentStep() === CreateEditFormStep.DynamicForm) {
@@ -2906,8 +2879,6 @@ export class TestplanCreateEditSlideoutComponent implements OnDestroy {
     this.dynamicFormRuleContext.set(null);
     this.activeDynamicViewKey.set('');
     this.dynamicFormDirty.set(false);
-    this.dynamicFormFieldsValid.set(true);
-    this.showDynamicFormValidation.set(false);
     if (this.currentStep() === CreateEditFormStep.DynamicForm) {
       this.currentStep.set(CreateEditFormStep.TemplateDetails);
       this.syncActiveTab(CreateEditFormStep.TemplateDetails);
@@ -2921,18 +2892,6 @@ export class TestplanCreateEditSlideoutComponent implements OnDestroy {
     );
 
     this.dynamicFormDirty.set(isDirty);
-    this.dynamicFormFieldsValid.set(this.areDynamicFormFieldsValid());
-  }
-
-  private areDynamicFormFieldsValid(): boolean {
-    const values = this.dynamicFieldValues();
-    return this.dynamicFormViews().every((view) =>
-      view.groups.every((group) =>
-        group.fields.every(
-          (field) => !field.mandatory || (values[field.key] ?? '').trim().length > 0,
-        ),
-      ),
-    );
   }
 
   /** Keeps the active dynamic view tab valid after views are (re)resolved or hidden by rules. */
@@ -3321,7 +3280,6 @@ export class TestplanCreateEditSlideoutComponent implements OnDestroy {
       summary: payload.summary ?? '',
       ...(details.description.enabled && { description: payload.description ?? '' }),
       ...(details.testProgram.enabled && { testProgram: payload.testProgram ?? '' }),
-      workflowId: payload.workflowId ?? '',
       ...(details.estimatedDurationInSeconds.enabled && { timeline: payload.timeline ?? null }),
       resources: this.buildUpdateResourcesPayload(),
       dashboard:

@@ -6,6 +6,10 @@ import { NimbleDrawerDirective } from '@ni/nimble-angular';
 import { delay, of, Subject } from 'rxjs';
 import { WorkItemType } from '../../../core/constants/workitem-types.constant';
 import {
+  IResolvedDynamicField,
+  IResolvedDynamicView,
+} from '../../../core/models/dynamic-form-fields.models';
+import {
   ICreateWorkitemTemplatesResponse,
   IUpdateWorkitemTemplateRequest,
   IWorkitemTemplate,
@@ -171,10 +175,34 @@ describe('TestplanCreateEditSlideoutComponent (edit mode)', () => {
   let fixture: ComponentFixture<TestplanCreateEditSlideoutComponent>;
   let component: TestplanCreateEditSlideoutComponent;
   let slideout: ISlideoutInternals;
+  let createTemplate: jasmine.Spy;
   let updateTemplate: jasmine.Spy;
   let queryElapsedTime: jasmine.Spy;
   let workspaceFamilies: string[];
   let partNumberMandatory: boolean;
+  let dynamicViews: IResolvedDynamicView[];
+
+  const requiredSelect: IResolvedDynamicField = {
+    key: 'equipment',
+    displayText: 'Equipment',
+    requiredText: 'Equipment cannot be empty.',
+    helpText: '',
+    placeHolder: '',
+    type: 'ENUM',
+    mandatory: true,
+    editable: true,
+    visible: true,
+    retainWhenHidden: true,
+    defaultValue: '',
+    allowedValues: [{ key: 'one', displayText: 'One' }],
+  };
+  const requiredText: IResolvedDynamicField = {
+    ...requiredSelect,
+    key: 'lot',
+    displayText: 'Lot',
+    type: 'STRING',
+    allowedValues: [],
+  };
 
   const template = {
     id: 'template-1',
@@ -200,6 +228,8 @@ describe('TestplanCreateEditSlideoutComponent (edit mode)', () => {
   beforeEach(async () => {
     workspaceFamilies = ['FamA', 'FamB'];
     partNumberMandatory = false;
+    dynamicViews = [];
+    createTemplate = jasmine.createSpy('createTemplate').and.returnValue(of({}));
     updateTemplate = jasmine.createSpy('updateTemplate').and.returnValue(of({}));
     queryElapsedTime = jasmine.createSpy('queryFirstElapsedTimeInSeconds').and.returnValue(of(999));
     await TestBed.configureTestingModule({
@@ -224,7 +254,10 @@ describe('TestplanCreateEditSlideoutComponent (edit mode)', () => {
           provide: WorkflowService,
           useValue: stubService({
             queryWorkflows: () =>
-              of([{ id: 'wf1', workspace: 'ws', name: 'Workflow' }]).pipe(delay(100)),
+              of([
+                { id: 'wf1', workspace: 'ws', name: 'Workflow' },
+                { id: 'wf2', workspace: 'ws', name: 'Other workflow' },
+              ]).pipe(delay(100)),
           }),
         },
         {
@@ -256,12 +289,15 @@ describe('TestplanCreateEditSlideoutComponent (edit mode)', () => {
         },
         {
           provide: TestplanTemplateService,
-          useValue: stubService({ templates$: of([]), updateTemplate }),
+          useValue: stubService({ templates$: of([]), createTemplate, updateTemplate }),
         },
         { provide: FileService, useValue: stubService() },
         {
           provide: DynamicFormFieldsService,
-          useValue: stubService({ applyRules: (views: unknown) => views }),
+          useValue: stubService({
+            resolveViewsForTemplate: () => of(dynamicViews),
+            applyRules: (views: unknown) => views,
+          }),
         },
         { provide: PermissionService, useValue: stubService({ can: () => of(true) }) },
         {
@@ -288,6 +324,74 @@ describe('TestplanCreateEditSlideoutComponent (edit mode)', () => {
   function lastUpdateRequest(): IUpdateWorkitemTemplateRequest {
     return updateTemplate.calls.mostRecent().args[0] as IUpdateWorkitemTemplateRequest;
   }
+
+  function setRequiredDynamicFields(): void {
+    dynamicViews = [
+      {
+        key: 'request',
+        viewKey: 'request',
+        displayText: 'Request',
+        helpText: '',
+        order: 0,
+        visible: true,
+        editable: true,
+        rules: [],
+        groups: [
+          {
+            key: 'group',
+            displayText: 'Group',
+            helpText: '',
+            visible: true,
+            editable: true,
+            fields: [requiredSelect, requiredText],
+          },
+        ],
+      },
+    ];
+  }
+
+  it('creates a template with empty required dynamic fields', fakeAsync(() => {
+    setRequiredDynamicFields();
+    createComponent();
+    component.openPanel('create');
+    component.form.controls.templateDetails.patchValue({
+      name: 'New template',
+      type: WorkItemType.Testplan,
+      templateGroup: 'Group',
+      workspace: 'ws',
+    });
+    tick(1000);
+    fixture.detectChanges();
+
+    expect(component['dynamicFormViews']().length).toBe(1);
+    expect(slideout.isSaveDisabled()).toBeFalse();
+    slideout.onSave();
+    expect(createTemplate).toHaveBeenCalledTimes(1);
+    expect(createTemplate.calls.mostRecent().args[0].properties).toEqual({});
+    flush();
+  }));
+
+  it('allows clearing a required dynamic select and saving an edit', fakeAsync(() => {
+    setRequiredDynamicFields();
+    createComponent();
+    component.openPanel('edit', { ...template, properties: { equipment: 'one', lot: 'lot-1' } });
+    tick(1000);
+    fixture.detectChanges();
+    const view = component['dynamicFormViews']()[0];
+    component['onDynamicViewTabClick'](view);
+    fixture.detectChanges();
+
+    const select = fixture.nativeElement.querySelector('[data-dff-key="equipment"]');
+    expect(select.clearable).toBeTrue();
+    expect(select.requiredVisible).toBeFalse();
+    select.value = '';
+    select.dispatchEvent(new Event('change'));
+    expect(slideout.isSaveDisabled()).toBeFalse();
+    slideout.onSave();
+    expect(updateTemplate).toHaveBeenCalledTimes(1);
+    expect(lastUpdateRequest().properties).toEqual({ lot: 'lot-1' });
+    flush();
+  }));
 
   it('keeps saved families and products that are not found in the workspace', fakeAsync(() => {
     workspaceFamilies = ['FamA'];
@@ -319,6 +423,37 @@ describe('TestplanCreateEditSlideoutComponent (edit mode)', () => {
     flush();
   }));
 
+  it('updates products without sending an empty workflow ID', fakeAsync(() => {
+    createComponent();
+    component.openPanel('edit', { ...template, partNumbers: [], workflowId: null });
+    tick(1000);
+    fixture.detectChanges();
+    const select = fixture.nativeElement.querySelector('[formcontrolname="workflowId"]');
+    expect(select.clearable).toBeTrue();
+    const partNumbers = component.form.controls.templateDetails.controls.partNumbers;
+    partNumbers.markAsDirty();
+    partNumbers.setValue(['DUT123']);
+    tick(1000);
+
+    expect(slideout.isSaveDisabled()).toBeFalse();
+    slideout.onSave();
+    expect(lastUpdateRequest().partNumbers).toEqual(['DUT123']);
+    expect(lastUpdateRequest().workflowId).toBeNull();
+    flush();
+  }));
+
+  it('prevents clearing a saved workflow while allowing a different workflow', fakeAsync(() => {
+    createComponent();
+    openForEdit();
+    const select = fixture.nativeElement.querySelector('[formcontrolname="workflowId"]');
+    expect(select.clearable).toBeFalse();
+
+    component.form.controls.templateDetails.controls.workflowId.setValue('wf2');
+    slideout.onSave();
+    expect(lastUpdateRequest().workflowId).toBe('wf2');
+    flush();
+  }));
+
   it('shows the required error when the last mandatory product is removed', fakeAsync(() => {
     partNumberMandatory = true;
     createComponent();
@@ -342,7 +477,6 @@ describe('TestplanCreateEditSlideoutComponent (edit mode)', () => {
     details.summary.setValue('');
     details.description.setValue('');
     details.testProgram.setValue('');
-    details.workflowId.setValue('');
     details.estimatedDurationInSeconds.setValue('');
     details.systemFilter.setValue('');
     details.dashboard.controls.id.setValue('');
@@ -357,7 +491,7 @@ describe('TestplanCreateEditSlideoutComponent (edit mode)', () => {
         summary: '',
         description: '',
         testProgram: '',
-        workflowId: '',
+        workflowId: 'wf1',
         timeline: null,
         resources: jasmine.objectContaining({ systems: null, duts: { filter: 'Duts' } }),
         dashboard: { id: '', variables: {} },
