@@ -588,6 +588,28 @@ describe('TestplanCreateEditSlideoutComponent (edit mode)', () => {
       expect(duration.value).toBe('123');
       flush();
     }));
+
+    it(`looks up the original program after a manual duration edit at ${editDelay}ms`, fakeAsync(() => {
+      const result = new Subject<number | undefined>();
+      queryElapsedTime.and.returnValue(result);
+      createComponent();
+      openForEdit();
+      const duration = component.form.controls.templateDetails.controls.estimatedDurationInSeconds;
+
+      slideout.onTestProgramChange({ target: { value: 'Program B' } } as unknown as Event);
+      tick(editDelay);
+      duration.setValue('123');
+      slideout.onTestProgramChange({ target: { value: 'Program B' } } as unknown as Event);
+      tick(300);
+      expect(duration.value).toBe('123');
+
+      slideout.onTestProgramChange({ target: { value: 'Program A' } } as unknown as Event);
+      tick(300);
+      expect(queryElapsedTime).toHaveBeenCalledWith('ws', 'Program A');
+      result.next(456);
+      expect(duration.value).toBe('456');
+      flush();
+    }));
   }
 
   it('cancels the previous lookup immediately when another program is entered', fakeAsync(() => {

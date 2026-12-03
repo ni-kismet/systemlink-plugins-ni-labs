@@ -833,7 +833,12 @@ export class TestplanCreateEditSlideoutComponent implements OnDestroy {
     });
 
     const workspaceControl = this.form.controls.templateDetails.controls.workspace;
+    const testProgramControl = this.form.controls.templateDetails.controls.testProgram;
     const durationControl = this.form.controls.templateDetails.controls.estimatedDurationInSeconds;
+
+    durationControl.valueChanges
+      .pipe(takeUntil(this.destroy$))
+      .subscribe(() => (this.durationSourceTestProgram = testProgramControl.value.trim()));
 
     // Estimated duration is auto-filled only when the user changes the test program.
     this.testProgramEdited$
