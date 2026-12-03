@@ -838,23 +838,32 @@ export class TestplanCreateEditSlideoutComponent implements OnDestroy {
     // Estimated duration is auto-filled only when the user changes the test program.
     this.testProgramEdited$
       .pipe(
-        debounceTime(300),
-        filter(({ session }) => session === this.panelSession),
-        map(({ testProgram }) => testProgram.trim()),
-        filter((testProgram) => testProgram !== this.durationSourceTestProgram),
-        tap((testProgram) => (this.durationSourceTestProgram = testProgram)),
-        switchMap((testProgram) => {
-          const workspace = workspaceControl.value.trim();
-          if (!testProgram || !workspace) {
-            return of(undefined);
-          }
-
-          const session = this.panelSession;
-          return this.testResultService.queryFirstElapsedTimeInSeconds(workspace, testProgram).pipe(
-            catchError(() => of(undefined)),
+        map(({ testProgram, session }) => ({ testProgram: testProgram.trim(), session })),
+        distinctUntilChanged(
+          (previous, current) =>
+            previous.testProgram === current.testProgram && previous.session === current.session,
+        ),
+        switchMap(({ testProgram, session }) =>
+          timer(300).pipe(
             filter(() => session === this.panelSession),
-          );
-        }),
+            filter(() => testProgram !== this.durationSourceTestProgram),
+            tap(() => (this.durationSourceTestProgram = testProgram)),
+            switchMap(() => {
+              const workspace = workspaceControl.value.trim();
+              if (!testProgram || !workspace) {
+                return of(undefined);
+              }
+
+              return this.testResultService
+                .queryFirstElapsedTimeInSeconds(workspace, testProgram)
+                .pipe(
+                  catchError(() => of(undefined)),
+                  filter(() => session === this.panelSession),
+                );
+            }),
+            takeUntil(merge(workspaceControl.valueChanges, durationControl.valueChanges)),
+          ),
+        ),
         takeUntil(this.destroy$),
       )
       .subscribe((duration) => {

@@ -554,4 +554,54 @@ describe('TestplanCreateEditSlideoutComponent (edit mode)', () => {
     expect(durationControl.value).toBe('999');
     flush();
   }));
+
+  it('does not apply a duration from a previous workspace', fakeAsync(() => {
+    const result = new Subject<number | undefined>();
+    queryElapsedTime.and.returnValue(result);
+    createComponent();
+    openForEdit();
+    const details = component.form.controls.templateDetails.controls;
+
+    slideout.onTestProgramChange({ target: { value: 'Program B' } } as unknown as Event);
+    tick(300);
+    expect(queryElapsedTime).toHaveBeenCalledOnceWith('ws', 'Program B');
+    details.workspace.setValue('other');
+    result.next(999);
+    expect(details.estimatedDurationInSeconds.value).toBe('60');
+    flush();
+  }));
+
+  for (const editDelay of [100, 400]) {
+    it(`preserves a manual duration edited ${editDelay}ms after the test program`, fakeAsync(() => {
+      const result = new Subject<number | undefined>();
+      queryElapsedTime.and.returnValue(result);
+      createComponent();
+      openForEdit();
+      const duration = component.form.controls.templateDetails.controls.estimatedDurationInSeconds;
+
+      slideout.onTestProgramChange({ target: { value: 'Program B' } } as unknown as Event);
+      tick(editDelay);
+      duration.setValue('123');
+      slideout.onTestProgramChange({ target: { value: 'Program B' } } as unknown as Event);
+      tick(300);
+      result.next(999);
+      expect(duration.value).toBe('123');
+      flush();
+    }));
+  }
+
+  it('cancels the previous lookup immediately when another program is entered', fakeAsync(() => {
+    const result = new Subject<number | undefined>();
+    queryElapsedTime.and.returnValue(result);
+    createComponent();
+    openForEdit();
+    const duration = component.form.controls.templateDetails.controls.estimatedDurationInSeconds;
+
+    slideout.onTestProgramChange({ target: { value: 'Program B' } } as unknown as Event);
+    tick(300);
+    slideout.onTestProgramChange({ target: { value: 'Program C' } } as unknown as Event);
+    result.next(999);
+    expect(duration.value).toBe('60');
+    flush();
+  }));
 });
