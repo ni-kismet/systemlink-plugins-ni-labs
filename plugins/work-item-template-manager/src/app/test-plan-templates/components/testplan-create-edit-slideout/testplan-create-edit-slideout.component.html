@@ -296,13 +296,16 @@
                 formControlName="workflowId"
                 appearance="underline"
                 filter-mode="standard"
-                clearable
+                [clearable]="canClearWorkflow()"
                 [disabled]="!form.controls.templateDetails.controls.workspace.value"
               >
                 <ng-container i18n>Workflow</ng-container>
                 <nimble-list-option disabled selected hidden value="" i18n
                   >Select workflow</nimble-list-option
                 >
+                @if (unavailableWorkflowId(); as workflowId) {
+                  <nimble-list-option [value]="workflowId">{{ workflowId }}</nimble-list-option>
+                }
                 @for (workflow of (workflows$ | async) ?? []; track workflow.id) {
                   <nimble-list-option [value]="workflow.id"
                     >{{ workflow.name }} ({{ workflow.id }})</nimble-list-option
@@ -553,6 +556,9 @@
             <nimble-list-option disabled selected hidden value="" i18n
               >Select dashboard</nimble-list-option
             >
+            @if (unavailableDashboardId(); as dashboardId) {
+              <nimble-list-option [value]="dashboardId">{{ dashboardId }}</nimble-list-option>
+            }
             @for (dashboardOption of (dashboardOptions$ | async) ?? []; track dashboardOption.id) {
               <nimble-list-option [value]="dashboardOption.id">
                 {{ dashboardOption.name }} ({{ dashboardOption.id }})
@@ -730,8 +736,6 @@
                           [disabled]="!field.editable"
                           [checked]="getDynamicFieldValue(field) === 'true'"
                           [indeterminate]="getDynamicFieldValue(field) === ''"
-                          [error-visible]="isDynamicFieldMissingRequiredValue(field)"
-                          [attr.error-text]="field.requiredText"
                           (change)="onDynamicBooleanChange(field, $event)"
                         >
                           {{ field.displayText }}
@@ -745,11 +749,8 @@
                           [attr.data-dff-key]="field.key"
                           [disabled]="!field.editable"
                           [value]="getDynamicFieldValue(field)"
-                          [clearable]="!field.mandatory"
+                          [clearable]="true"
                           [attr.filter-mode]="field.allowedValues.length > 15 ? 'standard' : 'none'"
-                          [required-visible]="field.mandatory"
-                          [error-visible]="isDynamicFieldMissingRequiredValue(field)"
-                          [attr.error-text]="field.requiredText"
                           (change)="onDynamicFieldValueChange(field, $event)"
                         >
                           {{ field.displayText }}
@@ -768,9 +769,6 @@
                           [disabled]="!field.editable"
                           [placeholder]="field.placeHolder"
                           [value]="getDynamicFieldValue(field)"
-                          [required-visible]="field.mandatory"
-                          [error-visible]="isDynamicFieldMissingRequiredValue(field)"
-                          [attr.error-text]="field.requiredText"
                           (input)="onDynamicFieldValueChange(field, $event)"
                         >
                           {{ field.displayText }}
@@ -785,9 +783,6 @@
                           [disabled]="!field.editable"
                           [placeholder]="field.placeHolder"
                           [value]="getDynamicFieldValue(field)"
-                          [required-visible]="field.mandatory"
-                          [error-visible]="isDynamicFieldMissingRequiredValue(field)"
-                          [attr.error-text]="field.requiredText"
                           (input)="onDynamicFieldValueChange(field, $event)"
                         >
                           {{ field.displayText }}
@@ -801,9 +796,6 @@
                           [disabled]="!field.editable"
                           [placeholder]="field.placeHolder"
                           [value]="getDynamicFieldValue(field)"
-                          [required-visible]="field.mandatory"
-                          [error-visible]="isDynamicFieldMissingRequiredValue(field)"
-                          [attr.error-text]="field.requiredText"
                           (input)="onDynamicFieldValueChange(field, $event)"
                         >
                           {{ field.displayText }}

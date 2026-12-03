@@ -10,7 +10,8 @@ A hosted SystemLink web app for creating and maintaining work item templates (te
 - Resource filters for systems, DUTs, fixtures, and assets using a visual query builder or a typed expression. Filters are written in Lucene when the server has advanced search (Elasticsearch) enabled, and in LINQ otherwise; the app detects this automatically and converts existing filters when it can do so without loss.
 - Dashboard selection with dashboard parameters.
 - File attachments (upload new or attach existing files) and custom properties.
-- Dynamic Form Fields: customer-configured request forms appear as tabs and follow their display, read-only, and required rules, matching the native SystemLink work item form.
+- Dynamic Form Fields: customer-configured request forms appear as tabs and follow their display and read-only rules. Required fields may be left blank in templates; their required rules apply when using the template.
+- An existing template workflow can be changed but not cleared because the update API does not support clearing it.
 - Localized to follow the SystemLink UI language (German, French, Japanese, Chinese; English otherwise).
 - Follows SystemLink's theme, defaulting to dark if the browser blocks access to stored preferences.
 
