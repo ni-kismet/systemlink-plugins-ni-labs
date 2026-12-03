@@ -847,7 +847,6 @@ export class TestplanCreateEditSlideoutComponent implements OnDestroy {
           timer(300).pipe(
             filter(() => session === this.panelSession),
             filter(() => testProgram !== this.durationSourceTestProgram),
-            tap(() => (this.durationSourceTestProgram = testProgram)),
             switchMap(() => {
               const workspace = workspaceControl.value.trim();
               if (!testProgram || !workspace) {
@@ -861,16 +860,18 @@ export class TestplanCreateEditSlideoutComponent implements OnDestroy {
                   filter(() => session === this.panelSession),
                 );
             }),
+            map((duration) => ({ testProgram, duration })),
             takeUntil(merge(workspaceControl.valueChanges, durationControl.valueChanges)),
           ),
         ),
         takeUntil(this.destroy$),
       )
-      .subscribe((duration) => {
+      .subscribe(({ testProgram, duration }) => {
         if (duration === undefined || durationControl.disabled) {
           return;
         }
 
+        this.durationSourceTestProgram = testProgram;
         durationControl.setValue(String(duration));
         durationControl.markAsDirty();
       });

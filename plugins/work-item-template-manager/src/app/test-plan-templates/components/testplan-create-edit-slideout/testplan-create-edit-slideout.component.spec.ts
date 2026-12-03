@@ -604,4 +604,24 @@ describe('TestplanCreateEditSlideoutComponent (edit mode)', () => {
     expect(duration.value).toBe('60');
     flush();
   }));
+
+  it('retries a canceled lookup when returning to the program', fakeAsync(() => {
+    const first = new Subject<number | undefined>();
+    const second = new Subject<number | undefined>();
+    queryElapsedTime.and.returnValues(first, second);
+    createComponent();
+    openForEdit();
+    const duration = component.form.controls.templateDetails.controls.estimatedDurationInSeconds;
+
+    slideout.onTestProgramChange({ target: { value: 'Program B' } } as unknown as Event);
+    tick(300);
+    slideout.onTestProgramChange({ target: { value: 'Program C' } } as unknown as Event);
+    slideout.onTestProgramChange({ target: { value: 'Program B' } } as unknown as Event);
+    tick(300);
+    expect(queryElapsedTime).toHaveBeenCalledTimes(2);
+    first.next(111);
+    second.next(999);
+    expect(duration.value).toBe('999');
+    flush();
+  }));
 });
