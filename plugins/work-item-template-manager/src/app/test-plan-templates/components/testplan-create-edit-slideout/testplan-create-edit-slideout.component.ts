@@ -225,9 +225,6 @@ const FILTER_EXAMPLES: Record<ResourceFilterType, Record<FilterControlName, stri
   },
 };
 
-const nonEmptyArrayValidator: ValidatorFn = (control) =>
-  Array.isArray(control.value) && control.value.length > 0 ? null : { required: true };
-
 type SupportedFieldName =
   | 'DESCRIPTION'
   | 'TEST_PROGRAM'
@@ -3732,12 +3729,10 @@ export class TestplanCreateEditSlideoutComponent implements OnDestroy {
     this.applyStringControlRule(details.dutFilter, fieldRules.get('RESOURCES.DUTS'), []);
     this.applyStringControlRule(details.fixturesFilter, fieldRules.get('RESOURCES.FIXTURES'), []);
     this.applyStringControlRule(details.assetsFilter, fieldRules.get('RESOURCES.ASSETS'), []);
+    // Product and product family are never mandatory, regardless of the work item type definition.
     const partNumberRule = fieldRules.get('PART_NUMBER');
     this.applyArrayControlRule(details.partNumbers, partNumberRule);
-    this.applyArrayControlRule(
-      details.productFamilies,
-      partNumberRule ? { ...partNumberRule, mandatory: false } : undefined,
-    );
+    this.applyArrayControlRule(details.productFamilies, partNumberRule);
 
     if (details.partNumbers.disabled) {
       this.selectedProductFamilies.set([]);
@@ -3774,10 +3769,10 @@ export class TestplanCreateEditSlideoutComponent implements OnDestroy {
 
   private applyArrayControlRule(
     control: FormControl<string[]>,
-    rule: { mandatory: boolean; supported: boolean } | undefined,
+    rule: { supported: boolean } | undefined,
   ): void {
     const supported = rule?.supported ?? true;
-    control.setValidators(supported && rule?.mandatory ? [nonEmptyArrayValidator] : []);
+    control.clearValidators();
 
     if (!supported) {
       control.setValue([], { emitEvent: false });

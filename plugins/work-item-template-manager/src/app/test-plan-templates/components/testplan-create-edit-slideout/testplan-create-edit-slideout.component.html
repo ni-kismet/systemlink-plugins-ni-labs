@@ -249,7 +249,7 @@
                 </div>
 
                 <div class="multi-select-section">
-                  <span class="multi-select-label"><ng-container i18n>Product</ng-container>@if (isFieldMandatory('PART_NUMBER')) {<span class="required-indicator" aria-hidden="true">*</span>}</span>
+                  <span class="multi-select-label"><ng-container i18n>Product</ng-container></span>
                   @if (selectedProducts().length > 0) {
                     <div class="chip-container">
                       @for (product of selectedProducts(); track product.partNumber) {
@@ -285,9 +285,6 @@
                       <nimble-icon-add slot="start"></nimble-icon-add>
                       <ng-container i18n>Select products</ng-container>
                     </nimble-button>
-                  }
-                  @if (hasRequiredError(form.controls.templateDetails.controls.partNumbers)) {
-                    <span class="multi-select-error" i18n>This field is required.</span>
                   }
                 </div>
               }
