@@ -110,9 +110,16 @@ npm run submission-manifest --workspace @ni-kismet/ni-labs-welcome
 2. Update that plugin's `package.json`
 3. Update `nipkg.config.json` with the real package metadata
 4. Replace the contents of the payload directory such as `app/` or `notebook/`
-5. Commit the change and either:
-   - push a tag matching `<package>-v<version>` to publish a single plugin release, or
-   - run the `Publish to Plugin Manager` workflow manually
+5. Commit the change and merge it into `main`. The workflow builds and submits
+   each changed plugin. Each updated plugin must have a new version in
+   `nipkg.config.json` and a release tag that does not already exist. A missing
+   version bump stops the entire run. Deleted plugins are ignored. Changes
+   outside `plugins/` do not trigger publication.
+
+You can also push a tag matching `<package>-v<version>` to publish a single
+plugin release, or run the `Publish to Plugin Manager` workflow manually. If an
+automatic run creates a release but submission fails, submit that existing
+release manually instead of rerunning the automatic job.
 
 To submit an existing release without rebuilding a plugin in this repository, run the
 same workflow manually with `release_tag` set. The release must contain exactly one

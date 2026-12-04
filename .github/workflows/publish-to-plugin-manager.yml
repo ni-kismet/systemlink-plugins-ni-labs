@@ -16,6 +16,10 @@ on:
         required: false
         type: string
   push:
+    branches:
+      - main
+    paths:
+      - 'plugins/**'
     tags:
       - '*-v*.*.*'
 
@@ -30,6 +34,8 @@ jobs:
       count: ${{ steps.discover.outputs.count }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -40,6 +46,7 @@ jobs:
           INPUT_PLUGIN: ${{ github.event.inputs.plugin || '' }}
           TAG_NAME: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           RELEASE_TAG: ${{ github.event.inputs.release_tag || '' }}
+          CHANGED_SINCE: ${{ github.event_name == 'push' && github.ref_type == 'branch' && github.event.before || '' }}
         run: |
           if [ -n "$RELEASE_TAG" ]; then
             MATRIX='[]'
@@ -127,11 +134,27 @@ jobs:
           GITHUB_REPOSITORY: ${{ github.repository }}
           RELEASE_TAG: ${{ matrix.tag }}
           SOURCE_COMMIT: ${{ github.event.inputs.source_commit || (github.event_name == 'push' && github.sha) || '' }}
+          AUTOMATIC_UPDATE: ${{ github.event_name == 'push' && github.ref_type == 'branch' }}
           EXPECTED_NIPKG_NAME: ${{ steps.artifacts.outputs.nipkg_name }}
         working-directory: ${{ matrix.path }}
         run: |
           set -euo pipefail
+          if [ "$AUTOMATIC_UPDATE" = 'true' ]; then
+            if git ls-remote --exit-code --tags origin "refs/tags/$RELEASE_TAG" >/dev/null; then
+              echo "Tag $RELEASE_TAG already exists; increase the plugin version before publishing an update." >&2
+              exit 1
+            else
+              status=$?
+              if [ "$status" -ne 2 ]; then
+                exit "$status"
+              fi
+            fi
+          fi
           if RELEASE_JSON=$(gh release view "$RELEASE_TAG" --json assets); then
+            if [ "$AUTOMATIC_UPDATE" = 'true' ]; then
+              echo "Release $RELEASE_TAG already exists; increase the plugin version before publishing an update." >&2
+              exit 1
+            fi
             NIPKG_COUNT=$(jq \
               '[.assets[] | select(.name | test("[.]nipkg$"))] | length' \
               <<<"$RELEASE_JSON")
@@ -217,9 +240,17 @@ jobs:
             done
             gh release create "${{ matrix.tag }}" \
               "${RELEASE_FILES[@]}" \
+              --target "$GITHUB_SHA" \
               --title "${{ matrix.displayName }} v${{ matrix.version }}" \
               --notes "Release of ${{ matrix.displayName }} v${{ matrix.version }}" \
               --latest=false
+            if [ "$AUTOMATIC_UPDATE" = 'true' ]; then
+              git fetch origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+              if [ "$(git rev-parse "refs/tags/$RELEASE_TAG^{commit}")" != "$GITHUB_SHA" ]; then
+                echo "Tag $RELEASE_TAG does not point to the source commit." >&2
+                exit 1
+              fi
+            fi
             ARTIFACT_NAME="${{ steps.artifacts.outputs.nipkg_name }}"
           fi
           echo "artifact_name=$ARTIFACT_NAME" >> "$GITHUB_OUTPUT"
