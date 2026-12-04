@@ -1,6 +1,6 @@
 {
   "name": "work-item-template-manager",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "private": true,
   "license": "MIT",
   "description": "Create, edit, filter, group, and organize SystemLink work item (test plan) templates, including file attachments and dashboard configuration.",
