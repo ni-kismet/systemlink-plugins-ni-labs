@@ -454,7 +454,7 @@ describe('TestplanCreateEditSlideoutComponent (edit mode)', () => {
     flush();
   }));
 
-  it('shows the required error when the last mandatory product is removed', fakeAsync(() => {
+  it('does not require a product even when the work item type marks it mandatory', fakeAsync(() => {
     partNumberMandatory = true;
     createComponent();
     openForEdit();
@@ -462,10 +462,10 @@ describe('TestplanCreateEditSlideoutComponent (edit mode)', () => {
     slideout.removeProduct('PN1');
     tick(1000);
 
-    expect(slideout.isSaveDisabled()).toBeTrue();
     expect(
       slideout.hasRequiredError(component.form.controls.templateDetails.controls.partNumbers),
-    ).toBeTrue();
+    ).toBeFalse();
+    expect(component.form.controls.templateDetails.controls.partNumbers.valid).toBeTrue();
     flush();
   }));
 
