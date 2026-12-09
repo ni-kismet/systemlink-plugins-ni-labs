@@ -755,9 +755,13 @@ async function loadWorkItems() {
 
         let allItems = [];
         let continuationToken = null;
+        // Build the filter once: relative time ranges are recomputed from "now", and the
+        // service rejects a continuation token whose filter differs from the first page.
+        const filter = getWorkItemQueryFilter();
 
         do {
             const body = {
+                filter,
                 take: 500,
                 returnCount: true,
                 projection: [
@@ -770,7 +774,6 @@ async function loadWorkItems() {
             if (continuationToken) {
                 body.continuationToken = continuationToken;
             }
-            body.filter = getWorkItemQueryFilter();
 
             const data = await executeSystemLinkRequest(queryWorkItems({
                 client: workItemClient,

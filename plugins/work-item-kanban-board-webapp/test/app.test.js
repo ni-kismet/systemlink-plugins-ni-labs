@@ -172,6 +172,29 @@ test('column counts use locale-aware number grouping', () => {
     );
 });
 
+test('paged work item queries reuse the first page filter with the continuation token', async () => {
+    const harness = createHarness();
+    const bodies = [];
+    harness.context.recordBody = body => bodies.push({ ...body });
+    vm.runInContext(`
+        let rangeCalls = 0;
+        timeRangeControl = {
+            getRange: () => ({ start: new Date(Date.UTC(2026, 0, 1) + (rangeCalls++) * 1000), end: null }),
+            getState: () => ({ mode: 'preset', value: '30d' }),
+        };
+        queryWorkItems = async ({ body }) => {
+            recordBody(body);
+            return { data: body.continuationToken
+                ? { workItems: [{ id: 'b', state: 'NEW' }] }
+                : { workItems: [{ id: 'a', state: 'NEW' }], continuationToken: 'next' } };
+        };
+    `, harness.context);
+    await harness.context.loadWorkItems();
+    assert.equal(bodies.length, 2);
+    assert.equal(bodies[1].continuationToken, 'next');
+    assert.equal(bodies[1].filter, bodies[0].filter);
+});
+
 test('query filter uses the selected date field', () => {
     const harness = createHarness();
     const filter = vm.runInContext(`
